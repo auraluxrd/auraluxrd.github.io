@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0b">
+<title>AuraLuxRD</title>
+<style>
+:root{--n:#0b0b0b;--c:#161616;--o:#d4af37;--b:#fff;--g:#a8a29a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--n);color:var(--b);font-family:system-ui,sans-serif;padding-bottom:90px}
+h1,h2,h3,.s{font-family:Georgia,'Times New Roman',serif;font-weight:400}
+header{text-align:center;padding:34px 16px 22px;border-bottom:1px solid #d4af3755}
+h1{font-size:34px;letter-spacing:5px;color:var(--o)}
+header p{color:var(--g);font-size:12px;letter-spacing:3px;margin-top:6px;text-transform:uppercase}
+main{max-width:900px;margin:auto;padding:16px}
+input,textarea{width:100%;background:#1d1d1d;border:1px solid #444;color:#fff;border-radius:8px;padding:12px;font:inherit;margin:5px 0 12px}
+button,.btn{background:var(--o);color:#000;border:0;border-radius:30px;padding:11px 18px;font:600 14px system-ui;cursor:pointer;text-decoration:none;display:inline-block}
+button.l{background:none;color:var(--o);border:1px solid var(--o)}
+.full{width:100%;margin-top:8px;text-align:center}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--c);border:1px solid #d4af3733;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.ph{aspect-ratio:4/5;background:#222;display:flex;align-items:center;justify-content:center;color:var(--o);font:44px Georgia;cursor:pointer}
+.ph img,.big{width:100%;height:100%;object-fit:cover}
+.in{padding:10px;display:flex;flex-direction:column;gap:7px;flex:1}
+.in h3{font-size:16px;overflow-wrap:anywhere}
+.pr{color:var(--o);font-weight:700}
+.in button{margin-top:auto;padding:9px}
+.empty{text-align:center;color:var(--g);padding:40px 10px;grid-column:1/-1}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#000e;border-top:1px solid #d4af3755;display:flex;gap:10px;padding:12px;justify-content:center}
+dialog{margin:auto;width:min(94vw,480px);max-height:90vh;background:var(--c);color:#fff;border:1px solid var(--o);border-radius:16px;padding:18px}
+dialog::backdrop{background:#000c}
+.x{float:right;padding:6px 12px}
+h2{color:var(--o);margin-bottom:14px;font-size:21px}
+.row{display:flex;gap:10px;align-items:center;border-bottom:1px solid #333;padding:10px 0}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.row img{width:52px;height:60px;object-fit:cover;border-radius:6px}
+.q{display:flex;align-items:center;gap:10px;margin-top:6px}
+.q button{padding:4px 13px}
+.tot{display:flex;justify-content:space-between;padding-top:10px}
+small,.mu{color:var(--g);font-size:13px;line-height:1.5}
+.desc{white-space:pre-wrap;line-height:1.5;margin:10px 0;color:#ddd}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>AuraLuxRD</h1><p>Perfumería de lujo</p></header>
+<main>
+<section id="admin" hidden>
+  <h2>Panel de administración</h2>
+  <nav><button id="bNew">+ Nuevo perfume</button><button class="l" id="bCfg">Ajustes</button><button class="l" id="bPub">Descargar tienda para publicar</button></nav>
+  <p class="mu" style="margin-bottom:14px">Los cambios se guardan en este teléfono. Tus clientes los ven cuando descargas la tienda y subes el archivo.</p>
+</section>
+<input id="find" placeholder="Buscar perfume…">
+<div class="grid" id="grid"></div>
+</main>
+<div class="bar"><button id="bCart">🛒 Carrito (0)</button><button class="l" id="bOrd">Mis pedidos</button><button class="l" id="bWa">WhatsApp</button></div>
+<dialog id="dlg"><button class="l x" id="close">✕</button><div id="body"></div></dialog>
+<script type="application/json" id="data">{"v":0,"wa":"","products":[]}</script>
+<script>
+const TEMPLATE='<!doctype html>\n'+document.documentElement.outerHTML;
+const $=s=>document.querySelector(s);
+const published=JSON.parse($('#data').textContent);
+const isAdmin=location.hash==='#admin';
+let S=published, cart=load('aura_cart',{}), orders=load('aura_orders',[]);
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function keep(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function idb(mode,val){return new Promise((ok,no)=>{const r=indexedDB.open('auraluxrd',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('s',mode),s=t.objectStore('s'),q=val?s.put(val,'draft'):s.get('draft');t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)}})}
+async function save(){S.v=Date.now();try{await idb('readwrite',S)}catch(e){alert('No se pudo guardar en este teléfono. No uses el modo incógnito.')}render()}
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>'RD$ '+Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const byId=id=>S.products.find(p=>p.id===id);
+const pic=p=>p.img?`<img src="${esc(p.img)}" alt="${esc(p.name)}">`:'✦';
+function render(){
+ const f=$('#find').value.toLowerCase();
+ const list=S.products.filter(p=>(p.name+' '+p.desc).toLowerCase().includes(f));
+ $('#grid').innerHTML=list.map(p=>`<article class="card"><div class="ph" data-a="see" data-id="${p.id}">${pic(p)}</div><div class="in"><h3>${esc(p.name)}</h3><div class="pr">${money(p.price)}</div>${p.out?'<small>Agotado</small>':''}${isAdmin?`<button data-a="edit" data-id="${p.id}">Editar</button>`:`<button data-a="add" data-id="${p.id}" ${p.out?'disabled style="opacity:.4"':''}>Agregar</button>`}</div></article>`).join('')||'<div class="empty">'+(S.products.length?'No se encontraron perfumes.':isAdmin?'Toca “+ Nuevo perfume” para empezar.':'Muy pronto nuestro catálogo.')+'</div>';
+ count();
+}
+function lines(){return Object.entries(cart).map(([id,q])=>({p:byId(id),q,id})).filter(l=>l.p&&!l.p.out)}
+function count(){$('#bCart').textContent='🛒 Carrito ('+lines().reduce((a,l)=>a+l.q,0)+')'}
+function open(h){$('#body').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()}
+function showCart(){
+ const L=lines(),t=L.reduce((a,l)=>a+l.q*l.p.price,0);
+ if(!L.length)return open('<h2>Tu carrito</h2><p class="mu">Todavía no has agregado perfumes.</p>');
+ open('<h2>Tu carrito</h2>'+L.map(l=>`<div class="row">${l.p.img?`<img src="${esc(l.p.img)}" alt="">`:''}<div>${esc(l.p.name)}<br><small>${money(l.p.price)} c/u · ${money(l.p.price*l.q)}</small><div class="q"><button data-a="dec" data-id="${l.id}">−</button><b>${l.q}</b><button data-a="inc" data-id="${l.id}">+</button></div></div><button class="l" data-a="del" data-id="${l.id}">Eliminar</button></div>`).join('')+`<div class="tot"><span>Subtotal</span><span>${money(t)}</span></div><div class="tot pr"><span>Total</span><span>${money(t)}</span></div><small>El envío, si aplica, se coordina por WhatsApp.</small><input id="cname" placeholder="Tu nombre (opcional)" style="margin-top:12px"><button class="full" data-a="send">Finalizar pedido por WhatsApp</button><button class="l full" data-a="keep">Guardar pedido</button>`);
+}
+function order(){const L=lines();return{date:new Date().toLocaleString('es-DO'),items:L.map(l=>({id:l.id,name:l.p.name,price:l.p.price,q:l.q})),total:L.reduce((a,l)=>a+l.q*l.p.price,0)}}
+function message(o,n){return'Hola AuraLuxRD, quiero hacer este pedido:\n\n'+o.items.map(i=>`• ${i.q} x ${i.name} (${money(i.price)} c/u) = ${money(i.q*i.price)}`).join('\n')+`\n\nSubtotal: ${money(o.total)}\nTotal: ${money(o.total)}`+(n?'\nNombre: '+n:'')}
+function wa(text){if(!S.wa)return alert('La tienda aún no tiene un número de WhatsApp configurado.');location.href='https://wa.me/'+S.wa+'?text='+encodeURIComponent(text)}
+function showOrders(){open('<h2>Mis pedidos</h2>'+(orders.map((o,i)=>`<div class="row"><div><small>${esc(o.date)}</small><br>${o.items.map(x=>x.q+' x '+esc(x.name)).join('<br>')}<br><span class="pr">${money(o.total)}</span></div><button class="l" data-a="again" data-id="${i}">Repetir</button><button class="l" data-a="rm" data-id="${i}">✕</button></div>`).join('')||'<p class="mu">No tienes pedidos guardados.</p>'))}
+function shrink(file){return new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.8))};i.onerror=no;i.src=u})}
+function form(p){
+ open(`<h2>${p?'Editar':'Nuevo'} perfume</h2><form id="fp"><label>Fotografía<input type="file" accept="image/*" name="photo"></label><label>Nombre<input name="n" required value="${esc(p?.name)}"></label><label>Descripción y características<textarea name="d" rows="4">${esc(p?.desc)}</textarea></label><label>Precio (RD$)<input name="pr" type="number" min="0" step="0.01" inputmode="decimal" required value="${esc(p?.price)}"></label><label><input type="checkbox" name="out" style="width:auto" ${p?.out?'checked':''}> Agotado</label><button class="full">Guardar</button></form>${p?`<button class="l full" data-a="drop" data-id="${p.id}">Borrar perfume</button><button class="l full" data-a="up" data-id="${p.id}">Mover al principio</button>`:''}`);
+ $('#fp').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;let img=p?.img||'';try{if(f.photo.files[0])img=await shrink(f.photo.files[0])}catch(x){return alert('No se pudo leer la foto. Usa JPG o PNG.')}const n={id:p?.id||'p'+Date.now(),name:f.n.value.trim(),desc:f.d.value.trim(),price:+f.pr.value,out:f.out.checked,img};if(p)Object.assign(p,n);else S.products.unshift(n);$('#dlg').close();save()};
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,p=byId(id);
+ if(a==='see')open(`${p.img?`<img class="big" src="${esc(p.img)}" alt="" style="max-height:50vh;object-fit:contain;clear:both">`:''}<h2 style="margin-top:12px">${esc(p.name)}</h2><div class="pr">${money(p.price)}</div><div class="desc">${esc(p.desc)}</div>${isAdmin||p.out?'':`<button class="full" data-a="add" data-id="${id}">Agregar al carrito</button>`}`);
+ if(a==='add'){cart[id]=(cart[id]||0)+1;b.textContent='Agregado ✓'}
+ if(a==='inc')cart[id]++;
+ if(a==='dec')cart[id]=Math.max(1,cart[id]-1);
+ if(a==='del')delete cart[id];
+ if(['add','inc','dec','del'].includes(a)){keep('aura_cart',cart);count();if(a!=='add')showCart()}
+ if(a==='send'||a==='keep'){const o=order(),n=$('#cname').value.trim();orders.unshift(o);orders=orders.slice(0,20);keep('aura_orders',orders);if(a==='send')wa(message(o,n));else b.textContent='Pedido guardado ✓'}
+ if(a==='again'){orders[id].items.forEach(i=>{if(byId(i.id))cart[i.id]=i.q});keep('aura_cart',cart);count();showCart()}
+ if(a==='rm'){orders.splice(id,1);keep('aura_orders',orders);showOrders()}
+ if(a==='edit')form(p);
+ if(a==='drop'&&confirm('¿Borrar este perfume?')){S.products=S.products.filter(x=>x!==p);$('#dlg').close();save()}
+ if(a==='up'){S.products=[p,...S.products.filter(x=>x!==p)];$('#dlg').close();save()}
+});
+$('#close').onclick=()=>$('#dlg').close();
+$('#find').oninput=render;
+$('#bCart').onclick=showCart;$('#bOrd').onclick=showOrders;
+$('#bWa').onclick=()=>wa('Hola AuraLuxRD, quiero información sobre sus perfumes.');
+$('#bNew').onclick=()=>form();
+$('#bCfg').onclick=()=>{open(`<h2>Ajustes</h2><label>Tu número de WhatsApp<input id="num" inputmode="tel" placeholder="1 809 000 0000" value="${esc(S.wa)}"></label><button class="full" id="ok">Guardar</button>`);$('#ok').onclick=()=>{let n=$('#num').value.replace(/\D/g,'');if(n.length===10)n='1'+n;if(n.length<11)return alert('Escribe el número completo, con código de área.');S.wa=n;$('#dlg').close();save()}};
+$('#bPub').onclick=()=>{if(!S.wa)return alert('Primero escribe tu WhatsApp en Ajustes.');const json=JSON.stringify(S).replace(/</g,'\\u003c');const html=TEMPLATE.replace(/(<script type="application\/json" id="data">)[\s\S]*?(<\/script>)/,(m,x,y)=>x+json+y);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='index.html';a.click()};
+(async()=>{if(isAdmin){$('#admin').hidden=false;$('#bCart').hidden=$('#bOrd').hidden=$('#bWa').hidden=true;try{const d=await idb('readonly');S=d&&d.v>=published.v?d:published}catch(e){}}render()})();
+addEventListener('hashchange',()=>location.reload());
+</script>
+</body>
+</html>
